@@ -46,7 +46,7 @@
                         </td>
                         @foreach (['masuk', 'pulang'] as $tipe)
                             @php
-                                $foto = $absensi->{"foto_$tipe"};
+                                $foto = $photos[$absensi->{"foto_$tipe"}] ?? null;
                                 $latitude = $absensi->{"latitude_$tipe"};
                                 $longitude = $absensi->{"longitude_$tipe"};
                             @endphp
@@ -57,8 +57,8 @@
                                 @else
                                     <p class="muted">Lokasi belum tercatat</p>
                                 @endif
-                                @if ($foto && $disk->exists($foto))
-                                    <img class="photo" src="{{ $disk->path($foto) }}" alt="Foto absen {{ $tipe }}">
+                                @if ($foto)
+                                    <img class="photo" src="{{ $foto }}" alt="Foto absen {{ $tipe }}">
                                 @else
                                     <p class="muted">Foto belum tersedia</p>
                                 @endif

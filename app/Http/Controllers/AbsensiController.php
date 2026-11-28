@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\Pembekalan;
 use App\Models\PembekalanPresensi;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,10 +32,31 @@ class AbsensiController extends Controller
         $riwayats = $this->historyQuery($request, $filters)->get();
         $user = $request->user();
         $disk = Storage::disk('public');
+        $photos = $riwayats->pluck('foto_masuk')
+            ->merge($riwayats->pluck('foto_pulang'))
+            ->filter()
+            ->unique()
+            ->mapWithKeys(fn (string $path) => [$path => $this->attendancePhotoDataUri($disk, $path)]);
 
-        return Pdf::loadView('dashboard.absensi.history-pdf', compact('filters', 'riwayats', 'user', 'disk'))
+        return Pdf::loadView('dashboard.absensi.history-pdf', compact('filters', 'riwayats', 'user', 'photos'))
             ->setPaper('a4')
             ->download('log-absensi.pdf');
+    }
+
+    private function attendancePhotoDataUri(Filesystem $disk, string $path): ?string
+    {
+        $contents = $disk->get($path);
+        if (!$contents) {
+            return null;
+        }
+
+        $image = @getimagesizefromstring($contents);
+        $mime = $image['mime'] ?? null;
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
+            return null;
+        }
+
+        return 'data:'.$mime.';base64,'.base64_encode($contents);
     }
 
     private function historyFilters(Request $request): array
