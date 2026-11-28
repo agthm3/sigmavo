@@ -7,6 +7,8 @@ use App\Models\Pendaftaran;
 use App\Models\Setting;
 use App\Models\Pembekalan;
 use App\Models\PembekalanPresensi;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +16,44 @@ use Carbon\Carbon;
 
 class AbsensiController extends Controller
 {
+    public function history(Request $request)
+    {
+        $filters = $this->historyFilters($request);
+        $riwayats = $this->historyQuery($request, $filters)->paginate(15)->appends($filters);
+        $disk = Storage::disk('public');
+
+        return view('dashboard.absensi.history', compact('filters', 'riwayats', 'disk'));
+    }
+
+    public function exportHistoryPdf(Request $request)
+    {
+        $filters = $this->historyFilters($request);
+        $riwayats = $this->historyQuery($request, $filters)->get();
+        $user = $request->user();
+        $disk = Storage::disk('public');
+
+        return Pdf::loadView('dashboard.absensi.history-pdf', compact('filters', 'riwayats', 'user', 'disk'))
+            ->setPaper('a4')
+            ->download('log-absensi.pdf');
+    }
+
+    private function historyFilters(Request $request): array
+    {
+        return array_filter($request->validate([
+            'dari' => ['nullable', 'date_format:Y-m-d'],
+            'sampai' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:dari'],
+        ]));
+    }
+
+    private function historyQuery(Request $request, array $filters): Builder
+    {
+        return Absensi::where('user_id', $request->user()->id)
+            ->when($filters['dari'] ?? null, fn (Builder $query, string $date) => $query->whereDate('tanggal', '>=', $date))
+            ->when($filters['sampai'] ?? null, fn (Builder $query, string $date) => $query->whereDate('tanggal', '<=', $date))
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id');
+    }
+
     public function index()
     {
         /** @var \App\Models\User $user */

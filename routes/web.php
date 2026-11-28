@@ -102,6 +102,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::post('/absensi', [AbsensiController::class, 'storeAbsensi'])->name('dashboard-mahasiswa-absensi-store');
             Route::post('/absensi/izin', [AbsensiController::class, 'storeIzin'])->name('dashboard-mahasiswa-absensi-izin-store');
+            Route::get('/log-absensi', [AbsensiController::class, 'history'])->name('dashboard-mahasiswa-log-absensi');
+            Route::get('/log-absensi/pdf', [AbsensiController::class, 'exportHistoryPdf'])->name('dashboard-mahasiswa-log-absensi-pdf');
 
             // Logbook Reguler
             Route::post('/logbook', [LogbookController::class, 'store'])->name('dashboard-mahasiswa-logbook-store');
