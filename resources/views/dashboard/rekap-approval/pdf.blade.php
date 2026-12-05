@@ -19,6 +19,8 @@
         .revisi { color: #9a3412; }
         .pending { color: #475569; }
         .activity { white-space: pre-wrap; }
+        .identity { background: #e9f3f4; border: 1px solid #cbd5e1; padding: 8pt; margin: 8pt 0; }
+        .placement-details { font-size: 8pt; color: #475569; margin-top: 3pt; }
         .watermark {
             position: fixed;
             bottom: -35pt;
@@ -44,14 +46,15 @@
     <h1>Rekap Approval Logbook</h1>
     <div class="metadata">
         <p>{{ $roleLabel }} &middot; {{ $pembimbing->name }}</p>
-        <p>
-            @if($selected)
-                {{ $selected->name }}@if($selected->mahasiswaProfile?->nim) &middot; NIM {{ $selected->mahasiswaProfile->nim }}@endif
-            @else
-                Semua mahasiswa bimbingan
-            @endif
-            &middot; {{ $entries->count() }} logbook
-        </p>
+        @if($selected)
+            <div class="identity">
+                <strong>{{ $selected->name }}</strong>@if($selected->mahasiswaProfile?->nim) &middot; NIM {{ $selected->mahasiswaProfile->nim }}@endif
+                @include('dashboard.rekap-approval.penempatan', ['assignments' => $placements->get($selected->id, collect())])
+            </div>
+        @else
+            <p>Semua mahasiswa bimbingan</p>
+        @endif
+        <p>Total Aktivitas/Kehadiran &middot; {{ $entries->count() }}</p>
     </div>
 
     @if($entries->isEmpty())
@@ -73,7 +76,12 @@
                     <tr>
                         <td class="number">{{ $loop->iteration }}</td>
                         <td>{{ $entry->tanggal?->format('d/m/Y') ?? '—' }}</td>
-                        <td>{{ $entry->user?->name ?? '—' }}</td>
+                        <td>
+                            <strong>{{ $entry->user?->name ?? '—' }}</strong>
+                            @unless($selected)
+                                @include('dashboard.rekap-approval.penempatan', ['assignments' => collect([$entry->pendaftaran])])
+                            @endunless
+                        </td>
                         <td class="activity">{{ $entry->uraian_kegiatan }}</td>
                         <td class="{{ $entry->status_spv }}">{{ $statusLabels[$entry->status_spv] ?? '—' }}</td>
                         <td class="{{ $entry->status_dosen }}">{{ $statusLabels[$entry->status_dosen] ?? '—' }}</td>

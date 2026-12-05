@@ -65,9 +65,18 @@ class RekapApprovalController extends Controller
             $logbooks->where('user_id', $selected->id);
         }
 
+        $placements = (!$export || $selected)
+            ? (clone $pendaftaran)
+                ->when($selected, fn ($query) => $query->where('user_id', $selected->id))
+                ->with(['lowongan.perusahaan', 'lowongan.spv:id,name'])
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('user_id')
+            : collect();
+
         $logbooks->orderByDesc('tanggal')->orderByDesc('id');
         $entries = $export
-            ? $logbooks->with('user:id,name')->get()
+            ? $logbooks->with(['user:id,name', 'pendaftaran.lowongan.perusahaan', 'pendaftaran.lowongan.spv:id,name'])->get()
             : ($selected ? $logbooks->paginate(20)->appends($filters) : null);
 
         return [
@@ -77,6 +86,7 @@ class RekapApprovalController extends Controller
             'catatanColumn' => $catatanColumn,
             'statusLabels' => ['approved' => 'Disetujui', 'revisi' => 'Revisi', 'pending' => 'Menunggu'],
             'selected' => $selected,
+            'placements' => $placements,
             'mahasiswa' => $export ? null : $mahasiswa->get(),
             'rekap' => $export ? null : $rekap->get(),
             'entries' => $entries,

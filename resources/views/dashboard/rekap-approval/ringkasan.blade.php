@@ -3,7 +3,7 @@
         <tr>
             <th scope="col" class="p-3">Mahasiswa</th>
             <th scope="col" class="p-3">NIM</th>
-            <th scope="col" class="p-3 text-right">Total Logbook</th>
+            <th scope="col" class="p-3 text-right">Total Aktivitas/Kehadiran</th>
             <th scope="col" class="p-3 text-right">Disetujui</th>
             <th scope="col" class="p-3 text-right">Revisi</th>
             <th scope="col" class="p-3 text-right">Menunggu</th>
@@ -20,6 +20,7 @@
                             {{ $row->name }}
                         </a>
                     @endif
+                    @include('dashboard.rekap-approval.penempatan', ['assignments' => $placements->get($row->id, collect())])
                 </td>
                 <td class="p-3">{{ $row->mahasiswaProfile?->nim ?? '—' }}</td>
                 <td class="p-3 text-right">{{ $row->total ?? 0 }}</td>
