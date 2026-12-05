@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Logbook;
+use App\Models\Pendaftaran;
+use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
+
+class RekapApprovalController extends Controller
+{
+    public function index(Request $request)
+    {
+        return view('dashboard.rekap-approval.index', $this->report($request, false));
+    }
+
+    public function exportPdf(Request $request)
+    {
+        return Pdf::loadView('dashboard.rekap-approval.pdf', $this->report($request, true))
+            ->setPaper('a4', 'landscape')
+            ->download('rekap-approval-logbook.pdf');
+    }
+
+    private function report(Request $request, bool $export): array
+    {
+        $filters = $request->validate(['mahasiswa_id' => ['nullable', 'integer', 'min:1']]);
+        $pembimbing = $request->user();
+        $isSpv = $pembimbing->hasRole('spv');
+        $statusColumn = $isSpv ? 'status_spv' : 'status_dosen';
+        $catatanColumn = $isSpv ? 'catatan_spv' : 'catatan_dosen';
+
+        $pendaftaran = Pendaftaran::query()->whereIn('status_seleksi', ['diterima', 'selesai']);
+        if ($isSpv) {
+            $pendaftaran->whereHas('lowongan', fn ($query) => $query->where('spv_id', $pembimbing->id));
+        } else {
+            $pendaftaran->where('dosen_id', $pembimbing->id);
+        }
+
+        $mahasiswa = User::query()
+            ->with('mahasiswaProfile')
+            ->whereIn('users.id', (clone $pendaftaran)->select('user_id'))
+            ->orderBy('name')
+            ->orderBy('users.id');
+
+        $selected = isset($filters['mahasiswa_id'])
+            ? (clone $mahasiswa)->findOrFail($filters['mahasiswa_id'])
+            : null;
+
+        $logbooks = Logbook::query()->whereHas('pendaftaran', fn ($query) => $query
+            ->whereIn('pendaftarans.id', (clone $pendaftaran)->select('id'))
+            ->whereColumn('pendaftarans.user_id', 'logbooks.user_id'));
+
+        $counts = (clone $logbooks)->select('user_id')
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw("SUM(CASE WHEN {$statusColumn} = ? THEN 1 ELSE 0 END) AS disetujui", ['approved'])
+            ->selectRaw("SUM(CASE WHEN {$statusColumn} = ? THEN 1 ELSE 0 END) AS revisi", ['revisi'])
+            ->selectRaw("SUM(CASE WHEN {$statusColumn} = ? THEN 1 ELSE 0 END) AS menunggu", ['pending'])
+            ->groupBy('user_id');
+
+        $rekap = (clone $mahasiswa)->leftJoinSub($counts, 'approval_counts', 'approval_counts.user_id', '=', 'users.id')
+            ->select('users.*', 'approval_counts.total', 'approval_counts.disetujui', 'approval_counts.revisi', 'approval_counts.menunggu');
+        if ($selected) {
+            $rekap->where('users.id', $selected->id);
+            $logbooks->where('user_id', $selected->id);
+        }
+
+        $logbooks->orderByDesc('tanggal')->orderByDesc('id');
+        $entries = $export
+            ? $logbooks->with('user:id,name')->get()
+            : ($selected ? $logbooks->paginate(20)->appends($filters) : null);
+
+        return [
+            'pembimbing' => $pembimbing,
+            'roleLabel' => $isSpv ? 'SPV' : 'Dosen',
+            'statusColumn' => $statusColumn,
+            'catatanColumn' => $catatanColumn,
+            'statusLabels' => ['approved' => 'Disetujui', 'revisi' => 'Revisi', 'pending' => 'Menunggu'],
+            'selected' => $selected,
+            'mahasiswa' => $export ? null : $mahasiswa->get(),
+            'rekap' => $export ? null : $rekap->get(),
+            'entries' => $entries,
+        ];
+    }
+}

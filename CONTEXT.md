@@ -131,3 +131,7 @@ sigmavo/
 3. **Mode Testing Parameter**: Sistem memiliki opsi `mode_testing` di tabel `settings`. Perhatikan apakah fitur absensi/logbook sedang memperhitungkan saklar ini sebelum memberlakukan validasi waktu kaku.
 4. **Status Seleksi Enum**: Status pendaftaran meliputi `pending`, `administrasi`, `wawancara`, `diterima`, `ditolak`, `selesai`.
 5. **NOTE-PROGRESS**: Selalu periksa file `NOTE-PROGRESS` di root project untuk mengetahui task atau perbaikan terbaru yang diminta oleh pengguna.
+
+## 8. Pedoman Antarmuka
+
+- Buat dropdown pilihan yang bisa dicari. Untuk pilihan mahasiswa, pencarian harus mendukung nama dan NIM.

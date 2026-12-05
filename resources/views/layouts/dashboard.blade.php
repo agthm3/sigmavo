@@ -263,6 +263,15 @@
                 <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded-full">Antrean</span>
             </a>
 
+            @hasanyrole('dosen|spv')
+            <a href="{{ route('dashboard-rekap-approval') }}"
+               class="flex items-center px-3 py-2 text-sm rounded-lg font-medium transition-colors {{ request()->routeIs('dashboard-rekap-approval') ? 'text-vokasi-dark bg-[#e6f4f5] font-bold border-l-4 border-vokasi-primary' : 'text-gray-700 hover:bg-gray-100 hover:text-vokasi-primary' }}"
+               @if(request()->routeIs('dashboard-rekap-approval')) aria-current="page" @endif>
+                <i class="fas fa-clipboard-list w-5" aria-hidden="true"></i>
+                <span class="ml-2">Rekap Approval</span>
+            </a>
+            @endhasanyrole
+
             @hasanyrole('dosen|dosen_pembimbing')
             @php
                 $isDosenActive = request()->routeIs('dashboard-dosen-mahasiswa-bimbingan', 'dashboard-dosen-daftar-mahasiswa');

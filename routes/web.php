@@ -23,6 +23,7 @@ use App\Http\Controllers\PenilaianListingMahasiswaController;
 use App\Http\Controllers\PerluVerifikasiController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProgramMagangController;
+use App\Http\Controllers\RekapApprovalController;
 use App\Http\Controllers\RiwayatMagangController;
 use App\Http\Controllers\RubrikPenilaianController;
 use App\Http\Controllers\SeleksiController;
@@ -158,6 +159,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // ==========================================
     // 5. FITUR DOSEN & SPV MITRA (Verifikasi & Penilaian)
     // ==========================================
+    Route::middleware('role:dosen|spv')->prefix('verifikasi')->group(function () {
+        Route::get('/rekap-approval', [RekapApprovalController::class, 'index'])->name('dashboard-rekap-approval');
+        Route::get('/rekap-approval/pdf', [RekapApprovalController::class, 'exportPdf'])->name('dashboard-rekap-approval-pdf');
+    });
+
     Route::middleware(['role:dosen|spv|admin_prodi|admin|superadmin'])->group(function () {
         
         Route::prefix('dashboard-dosen')->group(function () {
