@@ -69,6 +69,7 @@ class DashboardAnalitik extends Controller
 
         // 2. DATA CHART 1: PERSEBARAN MAHASISWA PER PRODI
         $prodiStats = Prodi::withCount(['mahasiswaProfiles as total_mhs'])
+            ->where('kode_prodi', '<>', 'TRK')
             ->get()
             ->map(function ($p) {
                 return [
