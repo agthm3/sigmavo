@@ -2,11 +2,13 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Rekap Approval Logbook</title>
+    <title>{{ $selected ? 'Rekap Approval Logbook Per Mahasiswa' : 'Rekap Approval Logbook Seluruh Mahasiswa Bimbingan' }}</title>
     <style>
         @page { margin: 36pt 40pt 64pt; }
         body { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; color: #172a36; }
-        h1 { margin: 0 0 6pt; font-size: 22pt; }
+        h1 { margin: 0 0 6pt; font-size: 19pt; text-transform: uppercase; }
+        .report-header { border-bottom: 1.5pt solid #0d9488; padding-bottom: 10pt; margin-bottom: 10pt; }
+        .subtitle { color: #475569; }
         p { margin: 3pt 0; }
         .metadata { color: #475569; margin-bottom: 16pt; }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -43,18 +45,28 @@
     <footer class="watermark">
         <strong>SIGMAVO</strong> Rekap verifikasi logbook magang
     </footer>
-    <h1>Rekap Approval Logbook</h1>
+    <header class="report-header">
+        <h1>{{ $selected ? 'Rekap Approval Logbook Per Mahasiswa' : 'Rekap Approval Logbook Seluruh Mahasiswa Bimbingan' }}</h1>
+        <p class="subtitle">
+            {{ $selected ? 'Laporan Rekapitulasi Per Mahasiswa' : 'Laporan Rekapitulasi Keseluruhan' }}
+            @if($academicPeriod)
+                &mdash; Periode Akademik Aktif {{ $academicPeriod }}
+            @endif
+        </p>
+    </header>
     <div class="metadata">
-        <p>{{ $roleLabel }} &middot; {{ $pembimbing->name }}</p>
+        <p><strong>{{ $roleLabel === 'Dosen' ? 'Dosen Pembimbing' : 'SPV Pembimbing' }}:</strong> {{ $pembimbing->name }}</p>
+        @unless($selected)
+            <p><strong>Total Bimbingan:</strong> {{ $studentCount }} mahasiswa</p>
+        @endunless
+        <p><strong>Program Studi:</strong> {{ $programNames ?: 'Belum tercatat' }}</p>
+        <p><strong>Jumlah Baris Logbook:</strong> {{ $entries->count() }} aktivitas</p>
         @if($selected)
             <div class="identity">
                 <strong>{{ $selected->name }}</strong>@if($selected->mahasiswaProfile?->nim) &middot; NIM {{ $selected->mahasiswaProfile->nim }}@endif
                 @include('dashboard.rekap-approval.penempatan', ['assignments' => $placements->get($selected->id, collect())])
             </div>
-        @else
-            <p>Semua mahasiswa bimbingan</p>
         @endif
-        <p>Total Aktivitas/Kehadiran &middot; {{ $entries->count() }}</p>
     </div>
 
     @if($entries->isEmpty())

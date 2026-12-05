@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Logbook;
 use App\Models\Pendaftaran;
+use App\Models\Setting;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -79,7 +80,26 @@ class RekapApprovalController extends Controller
             ? $logbooks->with(['user:id,name', 'pendaftaran.lowongan.perusahaan', 'pendaftaran.lowongan.spv:id,name'])->get()
             : ($selected ? $logbooks->paginate(20)->appends($filters) : null);
 
-        return [
+        $reportMetadata = [];
+        if ($export) {
+            $reportStudents = $selected
+                ? collect([$selected->loadMissing('mahasiswaProfile.prodi')])
+                : $mahasiswa->with('mahasiswaProfile.prodi')->get();
+
+            $academicPeriod = trim((string) Setting::getByKey('tahun_akademik'));
+            if (preg_match('/^(\d{4}\s*\/\s*\d{4})\s+(ganjil|genap)$/i', $academicPeriod, $period)) {
+                $academicPeriod = 'Semester '.ucfirst(strtolower($period[2])).' '.$period[1];
+            }
+
+            $reportMetadata = [
+                'academicPeriod' => $academicPeriod,
+                'studentCount' => $reportStudents->count(),
+                'programNames' => $reportStudents->pluck('mahasiswaProfile.prodi.nama_prodi')
+                    ->filter()->unique()->sort()->implode(', '),
+            ];
+        }
+
+        return $reportMetadata + [
             'pembimbing' => $pembimbing,
             'roleLabel' => $isSpv ? 'SPV' : 'Dosen',
             'statusColumn' => $statusColumn,
