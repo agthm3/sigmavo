@@ -18,6 +18,9 @@ class RekapApprovalController extends Controller
 
     public function exportPdf(Request $request)
     {
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(300);
+
         return Pdf::loadView('dashboard.rekap-approval.pdf', $this->report($request, true))
             ->setPaper('a4', 'landscape')
             ->download('rekap-approval-logbook.pdf');
@@ -77,7 +80,10 @@ class RekapApprovalController extends Controller
 
         $logbooks->orderByDesc('tanggal')->orderByDesc('id');
         $entries = $export
-            ? $logbooks->with(['user:id,name', 'pendaftaran.lowongan.perusahaan', 'pendaftaran.lowongan.spv:id,name'])->get()
+            ? $logbooks
+                ->select(['logbooks.id', 'logbooks.user_id', 'logbooks.pendaftaran_id', 'logbooks.tanggal', 'logbooks.uraian_kegiatan', 'logbooks.status_spv', 'logbooks.status_dosen'])
+                ->with(['user:id,name', 'pendaftaran:id,lowongan_id', 'pendaftaran.lowongan:id,perusahaan_id,spv_id', 'pendaftaran.lowongan.perusahaan:id,nama_perusahaan', 'pendaftaran.lowongan.spv:id,name'])
+                ->get()
             : ($selected ? $logbooks->paginate(20)->appends($filters) : null);
 
         $reportMetadata = [];
