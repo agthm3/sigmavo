@@ -136,8 +136,10 @@
         /* Main Data Table */
         .data-table {
             width: 100%;
-            border-collapse: collapse;
+            border-collapse: separate;
+            border-spacing: 0;
             table-layout: fixed;
+            margin-bottom: 6pt;
         }
         .data-table thead {
             display: table-header-group;
@@ -331,48 +333,52 @@
             Belum ada catatan logbook yang tercatat pada periode ini.
         </div>
     @else
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th class="number" style="width: 5%">No</th>
-                    <th style="width: 11%">Tanggal</th>
-                    <th style="width: 20%">Mahasiswa</th>
-                    <th style="width: 38%">Uraian Aktivitas</th>
-                    <th style="width: 13%">Approval SPV</th>
-                    <th style="width: 13%">Approval Dosen</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($entries as $entry)
-                    <tr>
-                        <td class="number">{{ $loop->iteration }}</td>
-                        <td class="date-cell">{{ $entry->tanggal?->format('d/m/Y') ?? '—' }}</td>
-                        <td>
-                            <div class="student-name">{{ $entry->user?->name ?? '—' }}</div>
-                            @unless($selected)
-                                @if($entry->pendaftaran)
-                                    <div class="placement-details mt-1 text-xs text-gray-600">
-                                        <div>Instansi &middot; {{ $entry->pendaftaran->nama_perusahaan }}</div>
-                                        <div>SPV &middot; {{ $entry->pendaftaran->lowongan?->spv?->name ?? 'Belum ditetapkan' }}</div>
-                                    </div>
-                                @endif
-                            @endunless
-                        </td>
-                        <td class="activity">{{ $entry->uraian_kegiatan }}</td>
-                        <td>
-                            <span class="badge {{ $entry->status_spv }}">
-                                {{ $statusLabels[$entry->status_spv] ?? '—' }}
-                            </span>
-                        </td>
-                        <td>
-                            <span class="badge {{ $entry->status_dosen }}">
-                                {{ $statusLabels[$entry->status_dosen] ?? '—' }}
-                            </span>
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
+        @foreach($entries->chunk(50) as $chunk)
+            <table class="data-table">
+                @if($loop->first)
+                    <thead>
+                        <tr>
+                            <th class="number" style="width: 5%">No</th>
+                            <th style="width: 11%">Tanggal</th>
+                            <th style="width: 20%">Mahasiswa</th>
+                            <th style="width: 38%">Uraian Aktivitas</th>
+                            <th style="width: 13%">Approval SPV</th>
+                            <th style="width: 13%">Approval Dosen</th>
+                        </tr>
+                    </thead>
+                @endif
+                <tbody>
+                    @foreach($chunk as $entry)
+                        <tr>
+                            <td class="number">{{ ($loop->parent->index * 50) + $loop->iteration }}</td>
+                            <td class="date-cell">{{ $entry->tanggal?->format('d/m/Y') ?? '—' }}</td>
+                            <td>
+                                <div class="student-name">{{ $entry->user?->name ?? '—' }}</div>
+                                @unless($selected)
+                                    @if($entry->pendaftaran)
+                                        <div class="placement-details mt-1 text-xs text-gray-600">
+                                            <div>Instansi &middot; {{ $entry->pendaftaran->nama_perusahaan }}</div>
+                                            <div>SPV &middot; {{ $entry->pendaftaran->lowongan?->spv?->name ?? 'Belum ditetapkan' }}</div>
+                                        </div>
+                                    @endif
+                                @endunless
+                            </td>
+                            <td class="activity">{{ $entry->uraian_kegiatan }}</td>
+                            <td>
+                                <span class="badge {{ $entry->status_spv }}">
+                                    {{ $statusLabels[$entry->status_spv] ?? '—' }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {{ $entry->status_dosen }}">
+                                    {{ $statusLabels[$entry->status_dosen] ?? '—' }}
+                                </span>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endforeach
     @endif
 </body>
 </html>
