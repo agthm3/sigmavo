@@ -16,7 +16,8 @@
                 </p>
             </div>
             <div class="flex shrink-0 items-center gap-3">
-                <a href="{{ route('dashboard-rekap-approval-pdf', $selected ? ['mahasiswa_id' => $selected->id] : []) }}"
+                <a id="export-pdf-btn"
+                   href="{{ route('dashboard-rekap-approval-pdf', $selected ? ['mahasiswa_id' => $selected->id] : []) }}"
                    class="inline-flex items-center gap-2 rounded-xl bg-vokasi-dark px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
                     <i class="fas fa-file-pdf" aria-hidden="true"></i>
                     <span>Ekspor PDF</span>
@@ -172,4 +173,63 @@
         @endif
     </div>
 </main>
+
+{{-- Modal Loading Ekspor PDF --}}
+<div id="pdf-loading-modal"
+     class="fixed inset-0 z-50 hidden items-center justify-center bg-gray-900/50 p-4 backdrop-blur-xs"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="pdf-loading-title">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl">
+        <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-600">
+            <i class="fas fa-spinner fa-spin text-xl" aria-hidden="true"></i>
+        </div>
+        <h3 id="pdf-loading-title" class="text-base font-semibold text-gray-900">Sedang Memproses PDF</h3>
+        <p class="mt-1.5 text-sm text-gray-600">
+            Mohon tunggu, sistem sedang menyiapkan file rekap logbook. Jangan tutup halaman ini.
+        </p>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const exportBtn = document.getElementById('export-pdf-btn');
+    const modal = document.getElementById('pdf-loading-modal');
+    if (!exportBtn || !modal) return;
+
+    exportBtn.addEventListener('click', async function (e) {
+        e.preventDefault();
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        exportBtn.classList.add('pointer-events-none', 'opacity-60');
+
+        try {
+            const response = await fetch(exportBtn.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+
+            if (!response.ok) {
+                throw new Error('Gagal membuat PDF (HTTP ' + response.status + ')');
+            }
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'rekap-approval-logbook.pdf';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            alert(err.message || 'Terjadi kesalahan saat mengekspor PDF. Silakan coba lagi.');
+        } finally {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            exportBtn.classList.remove('pointer-events-none', 'opacity-60');
+        }
+    });
+});
+</script>
 @endsection
