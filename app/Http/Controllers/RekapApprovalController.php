@@ -18,7 +18,7 @@ class RekapApprovalController extends Controller
 
     public function exportPdf(Request $request)
     {
-        @ini_set('memory_limit', '512M');
+        @ini_set('memory_limit', '1024M');
         @set_time_limit(300);
 
         return Pdf::loadView('dashboard.rekap-approval.pdf', $this->report($request, true))

@@ -350,7 +350,12 @@
                         <td>
                             <div class="student-name">{{ $entry->user?->name ?? '—' }}</div>
                             @unless($selected)
-                                @include('dashboard.rekap-approval.penempatan', ['assignments' => collect([$entry->pendaftaran])])
+                                @if($entry->pendaftaran)
+                                    <div class="placement-details mt-1 text-xs text-gray-600">
+                                        <div>Instansi &middot; {{ $entry->pendaftaran->nama_perusahaan }}</div>
+                                        <div>SPV &middot; {{ $entry->pendaftaran->lowongan?->spv?->name ?? 'Belum ditetapkan' }}</div>
+                                    </div>
+                                @endif
                             @endunless
                         </td>
                         <td class="activity">{{ $entry->uraian_kegiatan }}</td>
