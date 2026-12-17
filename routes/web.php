@@ -193,6 +193,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::prefix('penilaian')->group(function () {
             Route::get('/listing-mahasiswa', [PenilaianListingMahasiswaController::class, 'index'])->name('dashboard-penilaian-listing-mahasiswa');
             Route::post('/listing-mahasiswa/{pendaftaran_id}/store', [PenilaianListingMahasiswaController::class, 'storePenilaian'])->name('dashboard-penilaian-listing-mahasiswa-store');
+            Route::patch('/listing-mahasiswa/{penilaian_id}/toggle-lock', [PenilaianListingMahasiswaController::class, 'toggleLock'])->name('dashboard-penilaian-toggle-lock');
             Route::get('/listing-mahasiswa/export-pdf', [PenilaianListingMahasiswaController::class, 'exportPdf'])->name('dashboard-penilaian-listing-mahasiswa-export');
         });
     });

@@ -114,6 +114,19 @@ class TerverifikasiController extends Controller
         // --- COMBINE & SORT DATA ---
         $allCollection = $logbooks->concat($absensis)->sortByDesc('tanggal');
 
+        // Daftar Instansi untuk Dropdown Filter
+        $instansis = $allCollection->pluck('nama_perusahaan')
+            ->filter(fn($v) => !empty($v) && $v !== '-')
+            ->unique()
+            ->sort()
+            ->values();
+
+        // Filter Instansi
+        if ($request->filled('instansi') && $request->instansi !== 'semua') {
+            $instansi = $request->instansi;
+            $allCollection = $allCollection->filter(fn($item) => $item->nama_perusahaan === $instansi);
+        }
+
         // Filter Search
         if ($request->filled('search')) {
             $search = strtolower($request->search);
@@ -148,6 +161,6 @@ class TerverifikasiController extends Controller
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()]
         );
 
-        return view('dashboard.terverifikasi.index', compact('riwayats', 'currentUser'));
+        return view('dashboard.terverifikasi.index', compact('riwayats', 'currentUser', 'instansis'));
     }
 }

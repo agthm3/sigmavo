@@ -72,11 +72,20 @@
                     </select>
                     @endif
 
+                    @if(isset($instansis) && $instansis->isNotEmpty())
+                    <select name="instansi" onchange="this.form.submit()" class="bg-gray-50 border border-gray-300 text-gray-700 text-xs rounded-xl focus:ring-vokasi-primary outline-none px-3 py-2 shadow-sm max-w-[220px]">
+                        <option value="semua">Semua Instansi</option>
+                        @foreach($instansis as $inst)
+                            <option value="{{ $inst }}" {{ request('instansi') == $inst ? 'selected' : '' }}>{{ $inst }}</option>
+                        @endforeach
+                    </select>
+                    @endif
+
                     <button type="submit" class="bg-vokasi-primary hover:bg-vokasi-dark text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-sm">
                         <i class="fas fa-filter mr-1"></i> Filter
                     </button>
 
-                    @if(request()->hasAny(['search', 'prodi_id']))
+                    @if(request()->hasAny(['search', 'prodi_id', 'instansi']))
                         <a href="{{ route('dashboard-verifikasi-daftar-mahasiswa-perlu-verifikasi', ['tab' => request('tab', 'semua')]) }}" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold text-xs px-3 py-2 rounded-xl transition" title="Reset Filter">
                             <i class="fas fa-undo"></i>
                         </a>

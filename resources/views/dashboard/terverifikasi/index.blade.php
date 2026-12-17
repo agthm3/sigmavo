@@ -30,6 +30,14 @@
                         <option value="izin" {{ request('jenis') == 'izin' ? 'selected' : '' }}>Izin / Sakit</option>
                         <option value="presensi" {{ request('jenis') == 'presensi' ? 'selected' : '' }}>Presensi Hadir</option>
                     </select>
+                    @if(isset($instansis) && $instansis->isNotEmpty())
+                    <select name="instansi" onchange="this.form.submit()" class="bg-white border border-gray-300 text-gray-700 text-xs rounded-xl focus:ring-vokasi-primary outline-none px-3 py-2 shadow-sm max-w-[220px]">
+                        <option value="semua">Semua Instansi</option>
+                        @foreach($instansis as $inst)
+                            <option value="{{ $inst }}" {{ request('instansi') == $inst ? 'selected' : '' }}>{{ $inst }}</option>
+                        @endforeach
+                    </select>
+                    @endif
                 </div>
             </form>
 

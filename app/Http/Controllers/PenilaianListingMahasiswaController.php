@@ -20,25 +20,115 @@ class PenilaianListingMahasiswaController extends Controller
         /** @var \App\Models\User $currentUser */
         $currentUser = Auth::user();
 
-        // Base Query Pendaftaran Magang
+        $rubriks = RubrikPenilaian::where('is_active', true)->orderBy('no_urut')->get();
+        $prodis = Prodi::orderBy('nama_prodi')->get();
+        $minJamMagang = (int) Setting::getByKey('min_jam_magang', '900');
+
+        // ============================================================
+        // MODE DOSEN: Form Pilih Mahasiswa (Prodi -> Mahasiswa & Instansi)
+        // + Riwayat Penilaian yang Diinput oleh Dosen Tersebut
+        // ============================================================
+        $isDosenView = $currentUser->hasRole('dosen') && !$currentUser->hasAnyRole(['admin', 'superadmin']);
+
+        if ($isDosenView) {
+            // Semua mahasiswa aktif magang (tidak terikat dosen_id) untuk searchable dropdown
+            $allMahasiswaOptions = Pendaftaran::with(['user.mahasiswaProfile.prodi', 'lowongan.perusahaan'])
+                ->where('status_seleksi', 'diterima')
+                ->get()
+                ->filter(fn($p) => $p->user !== null)
+                ->map(function ($p) {
+                    $instansi = $p->lowongan?->perusahaan?->nama_perusahaan
+                        ?? $p->nama_instansi_mandiri
+                        ?? '-';
+                    return [
+                        'id'         => $p->id,
+                        'nama'       => $p->user->name,
+                        'nim'        => $p->user->mahasiswaProfile?->nim ?? '-',
+                        'prodi_id'   => $p->user->mahasiswaProfile?->prodi_id,
+                        'prodi_nama' => $p->user->mahasiswaProfile?->prodi?->nama_prodi ?? '-',
+                        'instansi'   => $instansi,
+                        'posisi'     => $p->lowongan?->judul_posisi ?? 'Magang Mandiri',
+                    ];
+                })
+                ->sortBy('nama')
+                ->values();
+
+            // Riwayat penilaian yang sudah diinput oleh dosen ini
+            $myPenilaianQuery = Penilaian::with([
+                'pendaftaran.user.mahasiswaProfile.prodi',
+                'pendaftaran.lowongan.perusahaan',
+                'details',
+            ])
+                ->where('penilai_id', $currentUser->id)
+                ->where('tipe_penilai', 'dosen');
+
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $myPenilaianQuery->whereHas('pendaftaran', function ($q) use ($search) {
+                    $q->whereHas('user', fn($sq) => $sq->where('name', 'like', "%{$search}%"))
+                      ->orWhereHas('user.mahasiswaProfile', fn($sq) => $sq->where('nim', 'like', "%{$search}%"))
+                      ->orWhereHas('lowongan.perusahaan', fn($sq) => $sq->where('nama_perusahaan', 'like', "%{$search}%"))
+                      ->orWhere('nama_instansi_mandiri', 'like', "%{$search}%");
+                });
+            }
+
+            if ($request->filled('prodi_id') && $request->prodi_id !== 'semua') {
+                $myPenilaianQuery->whereHas('pendaftaran.user.mahasiswaProfile', fn($q) => $q->where('prodi_id', $request->prodi_id));
+            }
+
+            $myPenilaians = $myPenilaianQuery->latest('updated_at')->paginate(15)->withQueryString();
+
+            // Map existing scores milik dosen ini berdasarkan pendaftaran_id (untuk auto-fill jika memilih mahasiswa yg sudah pernah dinilai)
+            $existingByPendaftaran = Penilaian::with('details')
+                ->where('penilai_id', $currentUser->id)
+                ->where('tipe_penilai', 'dosen')
+                ->get()
+                ->mapWithKeys(function ($pen) {
+                    return [
+                        $pen->pendaftaran_id => [
+                            'is_locked' => (bool) $pen->is_locked,
+                            'scores'    => $pen->details->pluck('nilai_mentah', 'rubrik_id')->toArray(),
+                        ],
+                    ];
+                });
+
+            $pendaftarans = collect();
+
+            return view('dashboard.listing-mahasiswa.index', compact(
+                'isDosenView',
+                'allMahasiswaOptions',
+                'myPenilaians',
+                'existingByPendaftaran',
+                'pendaftarans',
+                'rubriks',
+                'prodis',
+                'currentUser',
+                'minJamMagang'
+            ));
+        }
+
+        // ============================================================
+        // MODE ADMIN / SUPERADMIN / ADMIN PRODI: Rekapitulasi Semua Mahasiswa
+        // ============================================================
         $query = Pendaftaran::with([
-            'user.mahasiswaProfile.prodi', 
-            'lowongan.perusahaan', 
+            'user.mahasiswaProfile.prodi',
+            'lowongan.perusahaan',
             'penilaians.details',
+            'penilaians.penilai',
             'user.logbooks'
         ])->where('status_seleksi', 'diterima');
 
-        // 1. Scope Hak Akses Role
         if ($currentUser->hasRole('admin_prodi')) {
-            $query->whereHas('user.mahasiswaProfile', fn($q) => $q->where('prodi_id', $currentUser->prodi_id));
-        } elseif ($currentUser->hasRole('dosen')) {
-            $query->where('dosen_id', $currentUser->id);
+            $prodiId = $currentUser->adminProdiProfile?->prodi_id ?? $currentUser->prodi_id;
+            if ($prodiId) {
+                $query->whereHas('user.mahasiswaProfile', fn($q) => $q->where('prodi_id', $prodiId));
+            }
         }
 
-        // 2. Filter Pencarian Teks (Nama, NIM, Perusahaan)
+        // Filter Pencarian Teks (Nama, NIM, Perusahaan)
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->whereHas('user', fn($sq) => $sq->where('name', 'like', "%{$search}%"))
                   ->orWhereHas('user.mahasiswaProfile', fn($sq) => $sq->where('nim', 'like', "%{$search}%"))
                   ->orWhereHas('lowongan.perusahaan', fn($sq) => $sq->where('nama_perusahaan', 'like', "%{$search}%"))
@@ -46,12 +136,12 @@ class PenilaianListingMahasiswaController extends Controller
             });
         }
 
-        // 3. Filter Program Studi
+        // Filter Program Studi
         if ($request->filled('prodi_id') && $request->prodi_id !== 'semua') {
             $query->whereHas('user.mahasiswaProfile', fn($q) => $q->where('prodi_id', $request->prodi_id));
         }
 
-        // 4. Filter Status Penilaian Dosen
+        // Filter Status Penilaian Dosen
         if ($request->filled('status_nilai') && $request->status_nilai !== 'semua') {
             if ($request->status_nilai === 'lengkap') {
                 $query->whereHas('penilaians', fn($q) => $q->where('tipe_penilai', 'dosen'));
@@ -60,15 +150,11 @@ class PenilaianListingMahasiswaController extends Controller
             }
         }
 
-        // Ambil Data Terpaginasi
         $pendaftarans = $query->paginate(15)->withQueryString();
 
-        // 5. Filter Syarat Jam Magang (Post-Paginator / Collection Filter)
-        $minJamMagang = (int) Setting::getByKey('min_jam_magang', '900');
-
+        // Filter Syarat Jam Magang (Post-Paginator / Collection Filter)
         if ($request->filled('status_jam') && $request->status_jam !== 'semua') {
-            $filteredItems = $pendaftarans->getCollection()->filter(function($pendaftaran) use ($minJamMagang, $request) {
-                // Hitung total logbook yang terdata (jika ada kolom durasi gunakan sum, jika tidak hitung hari * 8 jam)
+            $filteredItems = $pendaftarans->getCollection()->filter(function ($pendaftaran) use ($minJamMagang, $request) {
                 $totalJam = $pendaftaran->user->logbooks->sum('durasi') ?: ($pendaftaran->user->logbooks->count() * 8);
 
                 if ($request->status_jam === 'selesai') {
@@ -81,21 +167,30 @@ class PenilaianListingMahasiswaController extends Controller
             $pendaftarans->setCollection($filteredItems);
         }
 
-        // Ambil Data Master Pendukung
-        $rubriks = RubrikPenilaian::where('is_active', true)->orderBy('no_urut')->get();
-        $prodis = Prodi::all();
+        $allMahasiswaOptions = collect();
+        $myPenilaians = collect();
+        $existingByPendaftaran = collect();
 
-        return view('dashboard.listing-mahasiswa.index', compact('pendaftarans', 'rubriks', 'prodis', 'currentUser', 'minJamMagang'));
+        return view('dashboard.listing-mahasiswa.index', compact(
+            'isDosenView',
+            'allMahasiswaOptions',
+            'myPenilaians',
+            'existingByPendaftaran',
+            'pendaftarans',
+            'rubriks',
+            'prodis',
+            'currentUser',
+            'minJamMagang'
+        ));
     }
 
     public function storePenilaian(Request $request, $pendaftaran_id)
     {
         /** @var \App\Models\User $currentUser */
         $currentUser = Auth::user();
-        
-        // Admin Prodi diblokir dari aksi input/edit nilai
+
         if ($currentUser->hasAnyRole(['admin_prodi', 'admin-prodi'])) {
-            return redirect()->back()->with('error', 'Akses ditolak. Input dan edit nilai hanya dapat dilakukan oleh Dosen Pembimbing terkait.');
+            return redirect()->back()->with('error', 'Akses ditolak. Input dan edit nilai hanya dapat dilakukan oleh Dosen.');
         }
 
         if (!$currentUser->hasAnyRole(['dosen', 'admin', 'superadmin'])) {
@@ -103,19 +198,32 @@ class PenilaianListingMahasiswaController extends Controller
         }
 
         $request->validate([
-            'nilai' => 'required|array',
+            'nilai'   => 'required|array',
             'nilai.*' => 'required|numeric|min:0|max:100',
         ]);
 
-        $pendaftaran = Pendaftaran::findOrFail($pendaftaran_id);
+        $pendaftaran = Pendaftaran::with('user')->findOrFail($pendaftaran_id);
         $rubriks = RubrikPenilaian::where('is_active', true)->get();
 
-        $totalNilaiAkhir = 0;
-
+        // Kunci unik per (pendaftaran_id, penilai_id, tipe_penilai) agar 2+ dosen tidak saling menimpa
         $penilaian = Penilaian::firstOrCreate(
-            ['pendaftaran_id' => $pendaftaran->id, 'tipe_penilai' => 'dosen'],
-            ['penilai_id' => $currentUser->id, 'nilai_akhir' => 0]
+            [
+                'pendaftaran_id' => $pendaftaran->id,
+                'penilai_id'     => $currentUser->id,
+                'tipe_penilai'   => 'dosen',
+            ],
+            [
+                'nilai_akhir' => 0,
+                'is_locked'   => false,
+            ]
         );
+
+        // Proteksi Lock: jika sudah dikunci, dosen tidak bisa mengedit lagi
+        if ($penilaian->is_locked && !$currentUser->hasAnyRole(['admin', 'superadmin'])) {
+            return redirect()->back()->with('error', "Penilaian untuk {$pendaftaran->user->name} sudah dikunci dan tidak dapat diedit lagi. Hubungi Admin jika perlu membuka kunci.");
+        }
+
+        $totalNilaiAkhir = 0;
 
         foreach ($rubriks as $rubrik) {
             $nilaiMentah = $request->nilai[$rubrik->id] ?? 0;
@@ -128,12 +236,47 @@ class PenilaianListingMahasiswaController extends Controller
             );
         }
 
-        $penilaian->update([
+        $updateData = [
             'nilai_akhir' => $totalNilaiAkhir,
-            'penilai_id'  => $currentUser->id,
-        ]);
+        ];
 
-        return redirect()->back()->with('success', "Berhasil menyimpan penilaian akhir untuk {$pendaftaran->user->name}.");
+        if ($request->boolean('lock_after_save')) {
+            $updateData['is_locked'] = true;
+        }
+
+        $penilaian->update($updateData);
+
+        $lockMsg = $request->boolean('lock_after_save') ? ' dan dikunci' : '';
+        return redirect()->back()->with('success', "Berhasil menyimpan penilaian akhir{$lockMsg} untuk {$pendaftaran->user->name}.");
+    }
+
+    /**
+     * Fitur Lock / Unlock Penilaian (Opsional)
+     */
+    public function toggleLock(Request $request, $penilaian_id)
+    {
+        /** @var \App\Models\User $currentUser */
+        $currentUser = Auth::user();
+
+        $penilaian = Penilaian::with('pendaftaran.user')->findOrFail($penilaian_id);
+        $isAdmin = $currentUser->hasAnyRole(['admin', 'superadmin']);
+
+        if (!$isAdmin && $penilaian->penilai_id !== $currentUser->id) {
+            return redirect()->back()->with('error', 'Anda tidak memiliki akses untuk mengubah status kunci penilaian ini.');
+        }
+
+        // Dosen hanya bisa mengunci, tidak bisa membuka kunci sendiri
+        if ($penilaian->is_locked && !$isAdmin) {
+            return redirect()->back()->with('error', 'Penilaian yang sudah dikunci hanya dapat dibuka kembali oleh Admin.');
+        }
+
+        $newState = !$penilaian->is_locked;
+        $penilaian->update(['is_locked' => $newState]);
+
+        $namaMhs = $penilaian->pendaftaran?->user?->name ?? 'mahasiswa';
+        $statusText = $newState ? 'dikunci (tidak dapat diedit lagi)' : 'dibuka kuncinya';
+
+        return redirect()->back()->with('success', "Penilaian untuk {$namaMhs} berhasil {$statusText}.");
     }
 
     /**
@@ -147,25 +290,29 @@ class PenilaianListingMahasiswaController extends Controller
         /** @var \App\Models\User $currentUser */
         $currentUser = Auth::user();
 
-        // 1. Query Pendaftaran Magang
         $query = Pendaftaran::with([
-            'user.mahasiswaProfile.prodi', 
-            'lowongan.perusahaan', 
+            'user.mahasiswaProfile.prodi',
+            'lowongan.perusahaan',
             'penilaians.details.rubrik',
+            'penilaians.penilai',
             'user.logbooks'
         ])->where('status_seleksi', 'diterima');
 
         // Filter Scope Role
         if ($currentUser->hasRole('admin_prodi')) {
-            $query->whereHas('user.mahasiswaProfile', fn($q) => $q->where('prodi_id', $currentUser->prodi_id));
-        } elseif ($currentUser->hasRole('dosen')) {
-            $query->where('dosen_id', $currentUser->id);
+            $prodiId = $currentUser->adminProdiProfile?->prodi_id ?? $currentUser->prodi_id;
+            if ($prodiId) {
+                $query->whereHas('user.mahasiswaProfile', fn($q) => $q->where('prodi_id', $prodiId));
+            }
+        } elseif ($currentUser->hasRole('dosen') && !$currentUser->hasAnyRole(['admin', 'superadmin'])) {
+            // Dosen: export mahasiswa yang sudah dinilai oleh dosen tersebut
+            $query->whereHas('penilaians', fn($q) => $q->where('penilai_id', $currentUser->id)->where('tipe_penilai', 'dosen'));
         }
 
         // Filter Search Teks
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->whereHas('user', fn($sq) => $sq->where('name', 'like', "%{$search}%"))
                   ->orWhereHas('user.mahasiswaProfile', fn($sq) => $sq->where('nim', 'like', "%{$search}%"))
                   ->orWhereHas('lowongan.perusahaan', fn($sq) => $sq->where('nama_perusahaan', 'like', "%{$search}%"))
@@ -193,7 +340,7 @@ class PenilaianListingMahasiswaController extends Controller
         $minJamMagang = (int) Setting::getByKey('min_jam_magang', '900');
 
         if ($request->filled('status_jam') && $request->status_jam !== 'semua') {
-            $pendaftarans = $pendaftarans->filter(function($pendaftaran) use ($minJamMagang, $request) {
+            $pendaftarans = $pendaftarans->filter(function ($pendaftaran) use ($minJamMagang, $request) {
                 $totalJam = $pendaftaran->user->logbooks->sum('durasi') ?: ($pendaftaran->user->logbooks->count() * 8);
 
                 if ($request->status_jam === 'selesai') {
@@ -209,7 +356,7 @@ class PenilaianListingMahasiswaController extends Controller
             return redirect()->back()->with('error', 'Tidak ada data mahasiswa yang memenuhi kriteria filter untuk di-export.');
         }
 
-        // 2. Pre-Processing Base64 Foto Logbook
+        // Pre-Processing Base64 Foto Logbook
         foreach ($pendaftarans as $pendaftaran) {
             if ($pendaftaran->user && $pendaftaran->user->logbooks) {
                 foreach ($pendaftaran->user->logbooks as $logbook) {
@@ -233,7 +380,6 @@ class PenilaianListingMahasiswaController extends Controller
             }
         }
 
-        // 3. Render PDF
         $pdf = Pdf::loadView('dashboard.listing-mahasiswa.pdf-transkrip', compact('pendaftarans', 'minJamMagang'))
                   ->setPaper('a4', 'portrait')
                   ->setOptions([

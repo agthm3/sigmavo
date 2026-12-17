@@ -64,14 +64,24 @@ class PerluVerifikasiController extends Controller
             }
         }
 
-        // Filter Pencarian Teks (Nama, NIM, Perusahaan)
+        // Filter Pencarian Teks (Nama, NIM, Perusahaan / Instansi Mandiri)
         if ($request->filled('search')) {
             $search = $request->search;
             $queryLogbooks->where(function ($q) use ($search) {
                 $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$search}%"))
                   ->orWhereHas('user.mahasiswaProfile', fn($mp) => $mp->where('nim', 'like', "%{$search}%"))
                   ->orWhereHas('pendaftaran.lowongan.perusahaan', fn($p) => $p->where('nama_perusahaan', 'like', "%{$search}%"))
+                  ->orWhereHas('pendaftaran', fn($p) => $p->where('nama_instansi_mandiri', 'like', "%{$search}%"))
                   ->orWhere('uraian_kegiatan', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter Instansi Magang
+        if ($request->filled('instansi') && $request->instansi !== 'semua') {
+            $instansi = $request->instansi;
+            $queryLogbooks->where(function ($q) use ($instansi) {
+                $q->whereHas('pendaftaran.lowongan.perusahaan', fn($p) => $p->where('nama_perusahaan', $instansi))
+                  ->orWhereHas('pendaftaran', fn($p) => $p->where('nama_instansi_mandiri', $instansi));
             });
         }
 
@@ -110,9 +120,39 @@ class PerluVerifikasiController extends Controller
                 $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$search}%"))
                   ->orWhereHas('user.mahasiswaProfile', fn($mp) => $mp->where('nim', 'like', "%{$search}%"))
                   ->orWhereHas('pendaftaran.lowongan.perusahaan', fn($p) => $p->where('nama_perusahaan', 'like', "%{$search}%"))
+                  ->orWhereHas('pendaftaran', fn($p) => $p->where('nama_instansi_mandiri', 'like', "%{$search}%"))
                   ->orWhere('alasan_izin', 'like', "%{$search}%");
             });
         }
+
+        // Filter Instansi Magang pada Absensi
+        if ($request->filled('instansi') && $request->instansi !== 'semua') {
+            $instansi = $request->instansi;
+            $queryAbsensis->where(function ($q) use ($instansi) {
+                $q->whereHas('pendaftaran.lowongan.perusahaan', fn($p) => $p->where('nama_perusahaan', $instansi))
+                  ->orWhereHas('pendaftaran', fn($p) => $p->where('nama_instansi_mandiri', $instansi));
+            });
+        }
+
+        // Daftar Instansi untuk Dropdown Filter
+        $instansiQuery = \App\Models\Pendaftaran::with('lowongan.perusahaan')
+            ->whereIn('status_seleksi', ['diterima', 'selesai']);
+        if ($targetUser->hasRole('dosen')) {
+            $instansiQuery->where('dosen_id', $targetUser->id);
+        } elseif ($targetUser->hasRole('spv')) {
+            $instansiQuery->whereHas('lowongan', fn($l) => $l->where('spv_id', $targetUser->id));
+        } elseif ($targetUser->hasRole('admin_prodi')) {
+            $adminProdiId = $targetUser->adminProdiProfile?->prodi_id;
+            if ($adminProdiId) {
+                $instansiQuery->whereHas('user.mahasiswaProfile', fn($m) => $m->where('prodi_id', $adminProdiId));
+            }
+        }
+        $instansis = $instansiQuery->get()
+            ->map(fn($p) => $p->lowongan?->perusahaan?->nama_perusahaan ?? $p->nama_instansi_mandiri)
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
 
         // Hitung total ringkasan secara instan via query count
         $totalPendingLogbooks = (clone $queryLogbooks)->count();
@@ -141,7 +181,8 @@ class PerluVerifikasiController extends Controller
             'totalPendingLogbooks', 
             'totalPendingAbsensis', 
             'currentUser', 
-            'prodis'
+            'prodis',
+            'instansis'
         ));
     }
 

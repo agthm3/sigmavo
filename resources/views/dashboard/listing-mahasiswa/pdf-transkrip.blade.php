@@ -158,9 +158,9 @@
         <div class="section-title">2. REKAPITULASI PENILAIAN AKADEMIK DOSEN</div>
         
         @php
-            $penilaianDosen = $pendaftaran->penilaians->where('tipe_penilai', 'dosen')->first();
-            $isDinilai = $penilaianDosen !== null;
-            $nilaiAkhir = $isDinilai ? $penilaianDosen->nilai_akhir : 0;
+            $penilaianDosens = $pendaftaran->penilaians->where('tipe_penilai', 'dosen');
+            $isDinilai = $penilaianDosens->isNotEmpty();
+            $nilaiAkhir = $isDinilai ? $penilaianDosens->avg('nilai_akhir') : 0;
             
             $hurufMutu = '-';
             $nilaiKonversi = '-';
@@ -221,32 +221,58 @@
             </div>
         </div>
 
-        @if($isDinilai && $penilaianDosen->details->count() > 0)
+        @if($isDinilai)
             <table class="table-data">
                 <thead>
                     <tr>
                         <th class="text-center" style="width: 6%;">No</th>
-                        <th>Komponen Penilaian</th>
-                        <th class="text-center" style="width: 15%;">Bobot (%)</th>
-                        <th class="text-center" style="width: 15%;">Nilai Mentah</th>
-                        <th class="text-center" style="width: 20%;">Nilai Tertimbang</th>
+                        <th>Nama Dosen Penilai</th>
+                        <th class="text-center" style="width: 22%;">Nilai Akhir Dosen</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($penilaianDosen->details as $idx => $detail)
+                    @foreach($penilaianDosens->values() as $pIdx => $pd)
                     <tr>
-                        <td class="text-center">{{ $idx + 1 }}</td>
-                        <td>{{ $detail->rubrik->komponen ?? 'Komponen' }}</td>
-                        <td class="text-center">{{ floatval($detail->rubrik->bobot ?? 0) }}%</td>
-                        <td class="text-center">{{ floatval($detail->nilai_mentah) }}</td>
-                        <td class="text-center font-bold">{{ number_format($detail->nilai_mentah * (($detail->rubrik->bobot ?? 0)/100), 2) }}</td>
+                        <td class="text-center">{{ $pIdx + 1 }}</td>
+                        <td>{{ $pd->penilai->name ?? 'Dosen Penilai' }}</td>
+                        <td class="text-center font-bold">{{ number_format($pd->nilai_akhir, 2) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
+
+            @foreach($penilaianDosens as $pd)
+                @if($pd->details->count() > 0)
+                <p style="font-weight: bold; margin: 8px 0 4px 0; font-size: 10px; color: #2d3748;">
+                    Rincian Rubrik — {{ $pd->penilai->name ?? 'Dosen Penilai' }} (Nilai: {{ number_format($pd->nilai_akhir, 2) }})
+                </p>
+                <table class="table-data">
+                    <thead>
+                        <tr>
+                            <th class="text-center" style="width: 6%;">No</th>
+                            <th>Komponen Penilaian</th>
+                            <th class="text-center" style="width: 15%;">Bobot (%)</th>
+                            <th class="text-center" style="width: 15%;">Nilai Mentah</th>
+                            <th class="text-center" style="width: 20%;">Nilai Tertimbang</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($pd->details as $idx => $detail)
+                        <tr>
+                            <td class="text-center">{{ $idx + 1 }}</td>
+                            <td>{{ $detail->rubrik->komponen ?? 'Komponen' }}</td>
+                            <td class="text-center">{{ floatval($detail->rubrik->bobot ?? 0) }}%</td>
+                            <td class="text-center">{{ floatval($detail->nilai_mentah) }}</td>
+                            <td class="text-center font-bold">{{ number_format($detail->nilai_mentah * (($detail->rubrik->bobot ?? 0)/100), 2) }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                @endif
+            @endforeach
         @else
             <p style="color: #e53e3e; font-style: italic; margin-bottom: 15px;">
-                * Belum ada rekam nilai evaluasi rubrik dari Dosen Pembimbing.
+                * Belum ada rekam nilai evaluasi rubrik dari Dosen Penilai.
             </p>
         @endif
 
