@@ -100,9 +100,19 @@
                     
                     <!-- Table Toolbar / Filter -->
                     <form action="{{ route('dashboard-daftar-lowongan-seleksi') }}" method="GET" class="p-5 border-b border-gray-100 flex flex-col lg:flex-row justify-between lg:items-center gap-4 bg-gray-50/50">
-                        <div class="relative w-full lg:w-96">
-                            <i class="fas fa-search absolute left-3.5 top-3 text-gray-400 text-xs"></i>
-                            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama mahasiswa, NIM, atau posisi..." class="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-vokasi-primary/20">
+                        <div class="flex items-center gap-2 w-full lg:w-96">
+                            <div class="relative flex-1">
+                                <i class="fas fa-search absolute left-3.5 top-3 text-gray-400 text-xs"></i>
+                                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama mahasiswa, NIM, atau posisi..." class="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-vokasi-primary/20">
+                            </div>
+                            <button type="submit" class="px-4 py-2 bg-vokasi-primary hover:bg-vokasi-dark text-white rounded-xl text-xs font-semibold shadow-sm transition-colors shrink-0">
+                                Cari
+                            </button>
+                            @if(request('search'))
+                                <a href="{{ route('dashboard-daftar-lowongan-seleksi', request()->except('search', 'page')) }}" class="px-3 py-2 bg-white hover:bg-gray-100 text-gray-600 border border-gray-300 rounded-xl text-xs font-medium transition-colors shrink-0" title="Reset pencarian">
+                                    <i class="fas fa-times"></i>
+                                </a>
+                            @endif
                         </div>
                         
                         <div class="flex flex-wrap items-center gap-2">
