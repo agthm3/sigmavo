@@ -132,8 +132,8 @@
                         <!-- Tombol Aksi Absen -->
                         <div class="w-full space-y-2.5">
                             @if(!$absensiHariIni || !$absensiHariIni->waktu_masuk)
-                                <button type="button" @click="doAbsen('masuk')" :disabled="!cameraActive" class="w-full bg-vokasi-primary hover:bg-vokasi-dark disabled:bg-gray-300 text-white font-bold py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center text-xs">
-                                    <i class="fas fa-sign-in-alt mr-2"></i> Absen Masuk Sekarang
+                                <button type="button" @click="doAbsen('masuk')" :disabled="!cameraActive || isSubmitting" class="w-full bg-vokasi-primary hover:bg-vokasi-dark disabled:bg-gray-300 text-white font-bold py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center text-xs">
+                                    <i class="fas fa-sign-in-alt mr-2"></i> <span x-text="isSubmitting ? 'Memproses...' : 'Absen Masuk Sekarang'"></span>
                                 </button>
                             @else
                                 <button type="button" disabled class="w-full bg-emerald-50 text-emerald-700 font-bold py-2.5 rounded-xl border border-emerald-200 flex items-center justify-center text-xs">
@@ -142,8 +142,8 @@
                             @endif
 
                             @if($absensiHariIni && $absensiHariIni->waktu_masuk && !$absensiHariIni->waktu_pulang)
-                                <button type="button" @click="doAbsen('pulang')" :disabled="!cameraActive" class="w-full bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white font-bold py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center text-xs">
-                                    <i class="fas fa-sign-out-alt mr-2"></i> Absen Pulang
+                                <button type="button" @click="doAbsen('pulang')" :disabled="!cameraActive || isSubmitting" class="w-full bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white font-bold py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center text-xs">
+                                    <i class="fas fa-sign-out-alt mr-2"></i> <span x-text="isSubmitting ? 'Memproses...' : 'Absen Pulang'"></span>
                                 </button>
                             @elseif($absensiHariIni && $absensiHariIni->waktu_pulang)
                                 <button type="button" disabled class="w-full bg-emerald-50 text-emerald-700 font-bold py-2.5 rounded-xl border border-emerald-200 flex items-center justify-center text-xs">
@@ -461,6 +461,7 @@
         return {
             openIzinModal: false,
             cameraActive: false,
+            isSubmitting: false,
             capturedImage: '',
             absentType: 'masuk',
             lat: null,
@@ -589,6 +590,10 @@
             },
 
             doAbsen(type) {
+                if (this.isSubmitting) {
+                    return;
+                }
+
                 this.absentType = type;
                 const video = this.$refs.video;
                 const canvas = this.$refs.canvas;
@@ -597,6 +602,8 @@
                     alert("Silakan aktifkan kamera terlebih dahulu sebelum melakukan absen.");
                     return;
                 }
+
+                this.isSubmitting = true;
 
                 canvas.width = video.videoWidth || 640;
                 canvas.height = video.videoHeight || 800;
@@ -607,6 +614,7 @@
                 const imageData = canvas.toDataURL('image/jpeg', 0.7);
                 
                 if (!imageData || imageData === 'data:,') {
+                    this.isSubmitting = false;
                     alert("Gagal mengambil foto dari kamera. Coba klik kamera kembali.");
                     return;
                 }

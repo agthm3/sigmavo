@@ -12,6 +12,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
@@ -183,19 +184,6 @@ class AbsensiController extends Controller
             'zona_waktu'   => 'nullable|string|in:WIB,WITA,WIT',
         ]);
 
-        // Decode Base64 Image
-        $imageParts = explode(";base64,", $request->image);
-        $imageBuffer = base64_decode($imageParts[1] ?? '');
-        $fileName = 'absensi/' . $user->id . '_' . time() . '_' . $request->tipe . '.jpg';
-        Storage::disk('public')->put($fileName, $imageBuffer);
-
-        $absensi = Absensi::firstOrNew([
-            'user_id' => $user->id,
-            'tanggal' => $today,
-        ]);
-
-        $absensi->pendaftaran_id = $pendaftaran->id;
-
         // Ambil status Mode Testing dari Setting Global (Default: 'true')
         $isTestingMode = Setting::getByKey('mode_testing', 'true') === 'true';
 
@@ -208,35 +196,69 @@ class AbsensiController extends Controller
         $zonaWaktu = $zonaWaktu ?: 'WITA';
 
         // Gunakan Waktu Lokal yang dikirim perangkat mahasiswa
-        $waktuAbsen = $request->waktu_lokal; 
+        $waktuAbsen = $request->waktu_lokal;
 
-        if ($request->tipe === 'masuk') {
-            $absensi->waktu_masuk       = $waktuAbsen; // <-- Pakai waktu lokal
-            $absensi->foto_masuk        = $fileName;
-            $absensi->latitude_masuk    = $request->latitude;
-            $absensi->longitude_masuk   = $request->longitude;
-            $absensi->zona_waktu_masuk  = $zonaWaktu;
-        } else {
-            // PROSES ABSEN PULANG
-            if (!$absensi->waktu_masuk) {
-                return redirect()->back()->with('error', 'Gagal Absen Pulang: Anda belum melakukan Absen Masuk hari ini.');
+        $errorMessage = DB::transaction(function () use ($request, $user, $pendaftaran, $today, $zonaWaktu, $waktuAbsen) {
+            $absensi = Absensi::where('user_id', $user->id)
+                ->where('tanggal', $today)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$absensi) {
+                $absensi = new Absensi([
+                    'user_id' => $user->id,
+                    'tanggal' => $today,
+                ]);
             }
 
-            // [REVISI KLIEN]: Validasi batas minimal 480 menit (8 jam) dilepas 
-            // agar mahasiswa bisa absen pulang kapan saja jam kerjanya berakhir hari ini.
-            // Tag lokasi GPS, foto selfie, dan waktu lokal tetap tercatat akurat.
+            if ($absensi->exists && in_array($absensi->tipe_kehadiran, ['izin', 'sakit'], true)) {
+                return 'Anda sudah mengajukan ' . $absensi->tipe_kehadiran . ' untuk hari ini.';
+            }
 
-            $absensi->waktu_pulang       = $waktuAbsen; // <-- Pakai waktu lokal
-            $absensi->foto_pulang        = $fileName;
-            $absensi->latitude_pulang    = $request->latitude;
-            $absensi->longitude_pulang   = $request->longitude;
-            $absensi->zona_waktu_pulang  = $zonaWaktu;
-            
-            // Catatan: Jam diperoleh tetap dialokasikan 8 jam di record presensi (atau dipotong nanti via approval)
-            $absensi->jam_diperoleh      = 8; 
+            if ($request->tipe === 'masuk') {
+                if ($absensi->waktu_masuk) {
+                    return 'Anda sudah melakukan Absen Masuk hari ini pada pukul ' . $absensi->waktu_masuk . '.';
+                }
+            } else {
+                if (!$absensi->waktu_masuk) {
+                    return 'Gagal Absen Pulang: Anda belum melakukan Absen Masuk hari ini.';
+                }
+                if ($absensi->waktu_pulang) {
+                    return 'Anda sudah melakukan Absen Pulang hari ini pada pukul ' . $absensi->waktu_pulang . '.';
+                }
+            }
+
+            // Decode & simpan Base64 Image setelah validasi lolos
+            $imageParts = explode(";base64,", $request->image);
+            $imageBuffer = base64_decode($imageParts[1] ?? '');
+            $fileName = 'absensi/' . $user->id . '_' . time() . '_' . $request->tipe . '.jpg';
+            Storage::disk('public')->put($fileName, $imageBuffer);
+
+            $absensi->pendaftaran_id = $pendaftaran->id;
+
+            if ($request->tipe === 'masuk') {
+                $absensi->waktu_masuk       = $waktuAbsen;
+                $absensi->foto_masuk        = $fileName;
+                $absensi->latitude_masuk    = $request->latitude;
+                $absensi->longitude_masuk   = $request->longitude;
+                $absensi->zona_waktu_masuk  = $zonaWaktu;
+            } else {
+                $absensi->waktu_pulang       = $waktuAbsen;
+                $absensi->foto_pulang        = $fileName;
+                $absensi->latitude_pulang    = $request->latitude;
+                $absensi->longitude_pulang   = $request->longitude;
+                $absensi->zona_waktu_pulang  = $zonaWaktu;
+                $absensi->jam_diperoleh      = 8;
+            }
+
+            $absensi->save();
+
+            return null;
+        });
+
+        if ($errorMessage) {
+            return redirect()->back()->with('error', $errorMessage);
         }
-
-        $absensi->save();
 
         $pesanMode = $isTestingMode ? ' [MODE TESTING]' : '';
         return redirect()->back()->with('success', 'Absensi ' . ucfirst($request->tipe) . ' berhasil dicatat' . $pesanMode . '.');
