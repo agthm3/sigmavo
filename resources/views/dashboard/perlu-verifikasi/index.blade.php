@@ -23,7 +23,7 @@
     </div>
     @endif
 <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 lg:p-6 flex flex-col relative custom-scrollbar"
-      x-data="{ activeTab: '{{ request('tab', 'semua') }}' }">
+      x-data="{ activeTab: '{{ request('tab', 'semua') }}', openFotoModal: false, fotoUrl: '' }">
     
     <div class="max-w-5xl mx-auto w-full flex-1">
         
@@ -147,9 +147,9 @@
 
                             @if($logbook->foto_dokumentasi)
                                 <div class="pt-2">
-                                    <a href="{{ asset('storage/' . $logbook->foto_dokumentasi) }}" target="_blank" class="inline-flex items-center gap-1.5 text-vokasi-primary font-bold hover:underline">
+                                    <button type="button" @click="fotoUrl = '{{ asset('storage/' . $logbook->foto_dokumentasi) }}'; openFotoModal = true" class="inline-flex items-center gap-1.5 text-vokasi-primary font-bold hover:underline cursor-pointer">
                                         <i class="fas fa-image"></i> Lihat Foto Dokumentasi Kegiatan
-                                    </a>
+                                    </button>
                                 </div>
                             @endif
                         </div>
@@ -258,6 +258,22 @@
             </div>
             @endif
 
+        </div>
+    </div>
+
+    <!-- MODAL POPUP: PRATINJAU FOTO DOKUMENTASI -->
+    <div x-show="openFotoModal"
+         x-cloak
+         @keydown.escape.window="openFotoModal = false"
+         class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div @click.away="openFotoModal = false" class="bg-white rounded-2xl shadow-xl overflow-hidden max-w-2xl w-full">
+            <div class="p-3 bg-gray-100 flex justify-between items-center border-b">
+                <span class="text-xs font-bold text-gray-700">Foto Dokumentasi Kegiatan Logbook</span>
+                <button type="button" @click="openFotoModal = false" class="text-gray-500 hover:text-gray-800"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 flex items-center justify-center bg-black/90 min-h-[300px]">
+                <img :src="fotoUrl" alt="Dokumentasi" class="max-h-[80vh] max-w-full object-contain rounded">
+            </div>
         </div>
     </div>
 

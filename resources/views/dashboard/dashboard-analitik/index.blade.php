@@ -39,6 +39,7 @@
                         <div class="text-xs">
                             <p class="text-white/70 uppercase font-bold text-[10px]">Target Standar Magang</p>
                             <p class="text-sm font-extrabold text-white">{{ $targetJam }} Jam Praktik</p>
+                            <p class="text-[11px] font-semibold text-vokasi-light">Setara 20 SKS</p>
                         </div>
                     </div>
                 </div>

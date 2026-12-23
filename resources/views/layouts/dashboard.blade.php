@@ -588,7 +588,9 @@
             icon: 'success',
             title: 'Berhasil!',
             text: "{!! session('success') !!}",
-            confirmButtonColor: '#37A7AC'
+            showConfirmButton: false,
+            timer: 1800,
+            timerProgressBar: true
         });
     </script>
     @endif
